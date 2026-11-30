@@ -1,10 +1,8 @@
-# 나의 기록·내 계정 디자인 규칙
+# 나의 기록과 내 계정 화면 설계
 
-## 앱 적용 기준 (2026-11-19, 이 절이 아래 내용보다 우선)
+## 실제 화면에 적용한 기준 (2026-11-19)
 
-아래 영문 규칙은 디자인 시안(A+D 혼합안)을 만들 때의 원본입니다.
-앱에 넣으면서 홈·친구 등 다른 페이지와 느낌을 맞추려고 색과 세부 모양을 main의 초록 디자인(`dist/style.css`의 `:root`)에 맞췄습니다.
-구조(날짜 여백, 큰 커버, 탭·레일, 계정 3구역, 메뉴 동작)는 그대로입니다.
+나의 기록과 내 계정에는 시안의 날짜 열, 큰 앨범 표지, 탭과 보조 목록, 코멘트 메뉴를 적용했다. 색과 버튼은 홈·친구 화면과 맞추기 위해 `dist/style.css`의 공통 스타일을 사용했다. 아래 표는 시안과 실제 화면에서 달라진 부분이다.
 
 | 항목 | 원본 시안 | 앱 적용 |
 | --- | --- | --- |
@@ -21,19 +19,19 @@
 | 프로필 사진 | 글자 원 | 헤더와 같은 그라데이션 오브 |
 | 저장·취소 버튼 | 글자 버튼 | main의 `.button.dark` / `.button.subtle` 모양 |
 
-실제 표지로 인정하는 주소는 홈(`dist/home.js`)과 같습니다: `http(s)://` 주소 또는 `/api/media/artwork/<hash>.img`.
+앨범 표지는 홈(`dist/home.js`)과 같이 `http(s)://` 주소 또는 `/api/media/artwork/<hash>.img` 경로를 사용한다.
 
 ---
 
-## 원본 시안 규칙: RE:VERSE — A+D mix system ("Clean Diary")
+## 초기 시안 (Clean Diary)
 
-Builders follow this exactly. Canvas file rules in BRIEF.md still apply (support.js, one css2 link in `<helmet>`, inline styles, inline stroke SVG icons, real elements, no emoji, contrast ≥ 4.5:1).
+이 절부터는 실제 화면에 적용하기 전 시안이다. 시안에서는 `support.js`와 한 개의 글꼴 링크를 사용했고, 아이콘은 인라인 SVG로 그렸다. 일반 텍스트 대비는 4.5:1 이상으로 잡았다.
 
 ---
 
 ## 1. Intent
 
-From **D (Listening Diary)** we keep the things the owner liked: large album covers as the main visual, the diary margin (day number + weekday beside each entry), the lyric line set big in a serif so the song's words read apart from the user's words, and ink-black active states. From **A (Native Clean)** we take restraint: a large page title as the header, hairline inset lists, a segmented control for record kinds, edit/delete behind a "…" menu, and plain grouped settings rows. **Dropped entirely:** the year-in-review / 결산 (genre bar, monthly bars, "가장 많이 기록한 앨범", any chart), pills/badges, eyebrow labels, stat tiles, outline buttons, icons in front of labels, cards around content, gray 8px bands on desktop, and the header tagline. One accent, used rarely; everything else is ink on white.
+The Listening Diary draft provided the large covers, date column and serif lyrics. The Native Clean draft provided the title, inset list dividers, record tabs and simple settings rows. A single accent color marks controls such as bookmarks. Editing and deleting a comment are actions in its “…” menu. The account screen shows four activity counts next to the profile.
 
 ---
 
@@ -58,14 +56,14 @@ Accent is never a background fill, never on active tabs/nav (those are `text-1`)
 
 ### Fonts
 
-Paste verbatim inside `<helmet>`:
+The prototype loaded these fonts inside `<helmet>`.
 
 ```html
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;600;700&family=Noto+Serif+KR:wght@500&display=swap">
 ```
 
 - UI stack (root): `font-family: 'Inter', 'Noto Sans KR', -apple-system, 'Apple SD Gothic Neo', sans-serif;` Inter renders Latin and numbers, Noto Sans KR renders Hangul. Root also gets `font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased;`
-- Lyric stack (lyric lines only): `font-family: 'Noto Serif KR', 'Nanum Myeongjo', serif; font-weight: 500;` **Kept on purpose:** at 19–22px it is very legible and tells the song's words apart from the user's reflection without quote marks, rules or color. It is never used for UI, titles or reflections.
+- Lyric stack (lyric lines only): `font-family: 'Noto Serif KR', 'Nanum Myeongjo', serif; font-weight: 500;` At 19–22px the serif font separates lyrics from the accompanying comment. Interface text, titles and comments use the UI font.
 
 ### Type scale (px size / line-height, weight, letter-spacing)
 
@@ -143,7 +141,7 @@ Segments `<button role="tab">`: height 40, radius 8, padding 0 20px (desktop) / 
 
 `<div role="group" aria-label="공개 범위">` of three text buttons, no backgrounds, gap 20 (mobile 16): `전체` · `친구 공개 15` · `나만 보기 9`. Each: height 44, 15px; selected text-1 600 `aria-pressed="true"`; unselected text-2 500; count in text-3. Desktop: right end of the toolbar row. Mobile: own row under the segmented control, left-aligned (first button text at x=16).
 
-### 3.6 Comment entry (the diary entry) — core component
+### 3.6 Comment entry
 
 `<article>`; separator: `border-bottom` hairline inset from the cover column.
 
@@ -188,7 +186,7 @@ Segments `<button role="tab">`: height 40, radius 8, padding 0 20px (desktop) / 
 - Desktop (left column 352): avatar 88×88 circle `#e9ebee`, initial "음" 34px 600 text-1 (an `<img>` if a photo existed — none here). Name margin-top 20 (28/36 700). Handle "@walker" 15/22 text-2. Stats margin-top 20.
 - Mobile: row, gap 16, padding 8 16 0: avatar 72 (initial 28px) + stack (name 22/28 700, handle 14/20 text-2). Stats below, padding 16 16 20.
 
-### 3.11 Stats (inline, NOT a 결산)
+### 3.11 Activity counts
 
 `<nav aria-label="내 활동">` with four links, `display:flex; flex-wrap:wrap; column-gap:20px; row-gap:8px;` (mobile column-gap 16). Each `<a>`: `<span>` number 17px 700 text-1 tabular + space + label 15px 400 text-2, baseline aligned, height 32 (tap area extends via padding 6 0). Order: **24** 코멘트 · **12** 저장한 곡 · **31** 기록한 음악 · **8** 친구. No tiles, no borders, no icons, no dividers, no centering. Nothing else (no genres, months, totals by period).
 
@@ -201,7 +199,7 @@ A plain list, no container. Top hairline above first row; hairline between rows;
 - `로그아웃`: separate `<button type="button">`, margin-top 24, height 52, left-aligned, 15px 500 destructive, no chevron, no border, no background.
 - Editor state (only if a builder shows it): the 표시 이름 row expands to a 44px input (surface, radius 10, 15px) with trailing "5/40" 12px text-3, then two text buttons right-aligned: "취소" text-2, "저장" text-1 600. No helper sentence.
 
-### 3.13 "…" menu (shown open exactly once, on the 2nd comment entry of 나의 기록)
+### 3.13 Comment menu (shown on the second entry in the prototype)
 
 - Trigger in pressed state: `aria-expanded="true"`, icon text-1, a 32px circle `rgba(22,24,28,0.08)` behind the dots.
 - `<div role="menu" aria-label="코멘트 메뉴">`: positioned absolute, right edge aligned to the trigger's right edge, top = trigger bottom + 4. Width 220, background ground, radius 12, `box-shadow: 0 10px 32px rgba(22,24,28,0.16), 0 0 0 1px rgba(22,24,28,0.06)`, padding 6 0.
@@ -219,7 +217,7 @@ Container: `max-width:1200px; margin:0 auto;` (at 1440 → 120px side margins; a
 
 Grid: **main 776px + rail/side 352px, column-gap 72px** (= 1200). 900–1279px: container `padding:0 40px`, side column 320px, gap 48. <900px: one column (see collapse). <600px: mobile spec.
 
-### 4.1 나의 기록 (records) — chosen pattern: diary list + right rail
+### 4.1 나의 기록 (diary list and right column)
 
 ```
 y=0    header 64
@@ -274,7 +272,7 @@ Gutter 16. Root `display:flex; flex-direction:column`, tab bar last with `margin
 
 ## 6. Content plan (identical on desktop and mobile)
 
-Dates: today is 2026-11-18 (수). Weekdays: 17 화, 16 월, 15 일, 14 토, 12 목, 10 화, 9 월.
+Sample data is dated 2026-11-18 (수). Weekdays: 17 화, 16 월, 15 일, 14 토, 12 목, 10 화, 9 월.
 Covers: Blue Hour `/_blob/8586c0c9d2d35aed390feff86dffbaa0` · Sunday Window `/_blob/a95cb6727950dc9f6775eac769e4ccd3` · Night Drive `/_blob/9ca95933d821bef0ef0de6a40f1864cb`.
 
 ### Comments (records list order; account 최근 코멘트 uses #1–#3)
@@ -309,7 +307,7 @@ Avatar "음", 음악 산책자, @walker. Stats 24 코멘트 · 12 저장한 곡 
 
 ---
 
-## 7. Do not (specific to this mix)
+## 7. Prototype review checklist
 
 1. No 결산 of any kind: no genre bar, monthly bars, "가장 많이 기록한", "2026년의 기록", percentages or period totals. The four inline stats are the only numbers on 내 계정.
 2. No pills/badges: visibility, saved, recorded, and "2건" are plain text or an icon. No red count bubble.

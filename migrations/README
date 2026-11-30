@@ -1,1 +1,7 @@
-Single-database configuration for Flask.
+Flask-Migrate와 Alembic으로 RE:VERSE의 데이터베이스 구조를 관리합니다.
+마이그레이션 파일은 versions/에 있습니다.
+
+python run.py로 시작하면 필요한 마이그레이션을 적용합니다.
+서버를 열지 않고 적용하려면 저장소 루트에서 다음 명령을 실행합니다.
+
+    flask --app backend:create_app db upgrade
