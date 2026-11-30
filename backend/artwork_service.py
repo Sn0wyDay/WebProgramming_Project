@@ -96,11 +96,22 @@ image_client=ImageClient('https://coverartarchive.org',1.05)
 
 
 def album_for(song):
-    return db.session.get(Album,song.album_id) if song.album_id else None
+    from .catalog_matches import verified_recording
+
+    album = db.session.get(Album, song.album_id) if song.album_id else None
+    match = verified_recording(song, album)
+    return matched_album(album, match)
+
+
+def matched_album(album, match):
+    return db.session.get(Album, match.album_id) if match and match.album_id else album
 
 
 def cached(song):
-    album=album_for(song)
+    return cached_album(album_for(song))
+
+
+def cached_album(album):
     local=local_url(album.image) if album else None
     if local:return dict(status='available',image=local,local_cached=True,source_url=coverart.source_url(album.image))
     return None
@@ -113,7 +124,7 @@ def image_for(album):
 def lookup(song):
     album=album_for(song)
     if not album or album.provider!='musicbrainz':return dict(status='missing',image=None,retry_after=300)
-    hit=cached(song)
+    hit=cached_album(album)
     if hit:return hit
     try:
         if not album.image:

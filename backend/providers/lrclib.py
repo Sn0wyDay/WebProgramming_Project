@@ -11,6 +11,9 @@ from .http import JsonClient, ProviderError
 
 
 MISS_RETRY_SECONDS = 8
+# LRCLIB has this title and artist reversed. Verified against the JYP release:
+# https://www.genie.co.kr/detail/albumInfo?axnm=80919666
+REVERSED_TITLE_ARTIST_IDS = {'37730720'}
 
 
 class LyricsRedirects(HTTPRedirectHandler):

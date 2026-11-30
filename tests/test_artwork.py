@@ -110,3 +110,36 @@ def test_api_cover_failure_keeps_music_available(app):
         assert c.get('/api/songs/3').status_code==200
     with patch.object(coverart,'find',return_value=None):
         assert send(c,'/songs/3/artwork').json['status']=='missing'
+
+
+def test_lrclib_entry_reuses_verified_cover_and_review_without_rewriting_records(app):
+    from backend import reviews
+    from backend.models import LyricVersion
+    with app.app_context():
+        canonical_album = Album(provider='musicbrainz', external_id='canonical', title='SUNRISE', artist='DAY6', image=IMAGE)
+        fallback_album = Album(provider='lrclib', external_id='fallback', title='Every DAY6 February', artist='예뻤어')
+        db.session.add_all([canonical_album, fallback_album])
+        db.session.flush()
+        canonical = Song(provider='musicbrainz', external_id='canonical', title='예뻤어', artist='DAY6',
+                         duration_ms=283000, album_id=canonical_album.id)
+        fallback = Song(provider='lrclib', external_id='37730720', title='DAY6 (데이식스)', artist='예뻤어',
+                        duration_ms=283000, album_id=fallback_album.id)
+        unrelated = Song(provider='lrclib', external_id='10002', title='예뻤어', artist='다른 가수',
+                         duration_ms=283000, album_id=fallback_album.id)
+        db.session.add_all([canonical, fallback, unrelated])
+        db.session.flush()
+        canonical_id, fallback_id, unrelated_id = canonical.id, fallback.id, unrelated.id
+        db.session.add(LyricVersion(song_id=fallback_id, provider='lrclib', digest='test', source_url='https://lrclib.net/api/get/37730720'))
+        reviews.save(canonical, [dict(title='SUNRISE', author='Critic', url='https://www.izm.co.kr/posts?id=28559',
+                                      introduction='Review', relation='album')])
+    c = app.test_client()
+    with c.session_transaction() as session:
+        session['user_id'] = 1
+    details = c.get(f'/api/songs/{fallback_id}').json
+    assert details['id'] == fallback_id and details['id'] != canonical_id
+    assert (details['title'], details['artist'], details['image']) == ('예뻤어', 'DAY6', IMAGE)
+    assert details['reviews'][0]['title'] == 'SUNRISE'
+    assert details['source_url'] == 'https://lrclib.net/api/get/37730720'
+    assert send(c, f'/songs/{fallback_id}/artwork').json['image'] == IMAGE
+    assert c.get(f'/api/songs/{unrelated_id}').json['image'] is None
+    assert c.get(f'/api/songs/{unrelated_id}').json['reviews'] == []

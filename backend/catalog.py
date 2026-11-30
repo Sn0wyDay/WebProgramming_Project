@@ -30,7 +30,7 @@ def search(query, page=1, field='all', artist=''):
     artist_query = musicbrainz.name_key(query) if field == 'artist' else None
     for row in lrclib.search_rows(params):
         item = lrclib.catalog_item(row)
-        if item is None:
+        if item is None or item['external_id'] in lrclib.REVERSED_TITLE_ARTIST_IDS:
             continue
         if field == 'artist' and (not artist_query or not any(
             artist_query in name for name in lrclib.bilingual_artist_keys(item['artist'])
