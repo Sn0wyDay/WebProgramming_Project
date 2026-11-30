@@ -27,7 +27,7 @@ Windows 명령 프롬프트에서는 첫 줄을 `py -m venv .venv`, 둘째 줄�
 
 ## 음악 자료
 
-곡과 앨범 정보는 [MusicBrainz](https://musicbrainz.org/), 가사는 [LRCLIB](https://lrclib.net/), 앨범 표지는 [Cover Art Archive](https://coverartarchive.org/)에서 가져옵니다. 곡이나 앨범에 관련된 글이 있으면 상세 화면에서 원문을 열 수 있습니다. 평론은 [IZM](https://www.izm.co.kr/), 연말 선정 기사는 [HELLOKPOP](https://www.hellokpop.com/)에서 찾습니다.
+곡과 앨범 정보는 [MusicBrainz](https://musicbrainz.org/), 가사는 [LRCLIB](https://lrclib.net/), 앨범 표지는 [Cover Art Archive](https://coverartarchive.org/)에서 가져옵니다. MusicBrainz 검색이 일시적으로 실패하면 LRCLIB 검색 결과에서 곡을 추가할 수 있습니다. 곡이나 앨범에 관련된 글이 있으면 상세 화면에서 원문을 열 수 있습니다. 평론은 [IZM](https://www.izm.co.kr/), 연말 선정 기사는 [HELLOKPOP](https://www.hellokpop.com/)에서 찾습니다.
 
 검색되는 곡이라도 가사가 아직 등록되지 않았거나 제목 표기가 달라 가사를 찾지 못할 수 있습니다. 연결 오류가 뜨면 잠시 뒤 다시 조회해 주세요. 표지가 없는 곡에는 기본 이미지가 나오고, 관련 평론을 찾지 못하면 ‘등록된 평론이 없습니다.’라고 표시됩니다.
 

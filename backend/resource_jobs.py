@@ -92,8 +92,10 @@ def perform(job):
     from . import db
     from .models import Song
     if job['kind']=='catalog':
-        from .providers import musicbrainz
-        result=musicbrainz.search(**json.loads(job['options']))
+        from .catalog import search
+        result=search(**json.loads(job['options']))
+        if result.get('fallback_provider'):
+            return dict(result,status='fallback',retry_after=30)
         return dict(result,status='available' if result['items'] else 'missing',retry_after=0 if result['items'] else 300)
     song=db.session.get(Song,job['song_id'])
     if song is None:raise ProviderError('해당 곡을 찾을 수 없습니다.','song_not_found',404)
@@ -183,7 +185,7 @@ def reuse_until(job):
 def response(job):
     if job['status'] in ('completed','failed'):
         result=json.loads(job['result'])
-        if job['kind']=='catalog' and 'items' in result:
+        if job['kind']=='catalog' and 'items' in result and not result.get('fallback_provider'):
             from .providers.musicbrainz import corrected_page
             result=corrected_page(result)
         if job['kind']=='reviews' and result.get('status')=='available' and has_app_context():

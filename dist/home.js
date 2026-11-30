@@ -193,7 +193,7 @@ window.REHome=(()=>{
   catch(error){if(target.isConnected&&initialVersion===searchVersion)target.innerHTML=errorHtml(error);}
   loadArtwork(target);
  }
- function searchRows(items,external){return items.map(s=>`<button class="add-result" data-home-action="select-song" data-id="${esc(external?s.external_id:s.id)}" data-external="${external}">${coverImage(s,true)}<span><strong>${esc(s.title)}</strong><small>${esc(s.artist)}${s.album?' · '+esc(s.album):''}</small>${lyricBadge(s)}</span>${icon('plus')}</button>`).join('');}
+ function searchRows(items,external){return items.map(s=>`<button class="add-result" data-home-action="select-song" data-id="${esc(external?s.external_id:s.id)}" data-external="${external}" data-provider="${esc(s.provider||'musicbrainz')}">${coverImage(s,true)}<span><strong>${esc(s.title)}</strong><small>${esc(s.artist)}${s.album?' · '+esc(s.album):''}</small>${lyricBadge(s)}</span>${icon('plus')}</button>`).join('');}
  async function search(){
   const target=document.getElementById('home-add-results'),status=document.getElementById('home-search-status');if(!target||!status)return;
   const version=++searchVersion,query=modalQuery,page=modalPage,scope=modalScope,field=modalField;
@@ -204,7 +204,7 @@ window.REHome=(()=>{
   try{
    const result=scope==='catalog'?await resource(0,'catalog',{...filters,page},job=>{if(active())status.textContent=progressMessage(job);}):await api('/songs?'+new URLSearchParams({...filters,page}));
    if(!active())return;
-   status.innerHTML=providerNotice(result)+(result.matched_artists?.length?`<p class="small-muted">${esc(filters.artist||query)} → ${esc(result.matched_artists.join(', '))}</p>`:'');
+   status.innerHTML=(result.fallback_provider==='lrclib'?'<p class="home-notice">MusicBrainz 연결이 지연되어 LRCLIB 검색 결과를 보여드려요.</p>':providerNotice(result))+(result.matched_artists?.length?`<p class="small-muted">${esc(filters.artist||query)} → ${esc(result.matched_artists.join(', '))}</p>`:'');
    target.innerHTML=(searchRows(result.items,scope==='catalog')||empty('검색 결과가 없어요','다른 곡명이나 가수명으로 검색해 보세요.'))+pages(page,result.pages,'search');loadArtwork(target);
   }catch(error){if(active()){
    status.innerHTML=errorHtml(error);
@@ -323,7 +323,7 @@ window.REHome=(()=>{
    else if(name==='search-retry')await search();
    else if(name==='local-list'){modalQuery='';modalPage=1;modalScope='local';modalField='all';modalArtist='';const form=document.querySelector('[data-home-form="search"]');form.elements.scope.value='local';form.elements.field.value='all';form.elements.artist.value='';form.elements.q.value='';updateSearchFields(form);await search();}
    else if(name==='select-song'){
-    const result=button.dataset.external==='true'?await api('/catalog/import','POST',{external_id:id}):{id:Number(id)};
+    const result=button.dataset.external==='true'?await api('/catalog/import','POST',{external_id:id,provider:button.dataset.provider}):{id:Number(id)};
     await api('/records/'+result.id,'PUT',{recorded:true,home_hidden:false});dialog().close();pendingSongId=result.id;location.hash='song/'+result.id;
    }
    else if(name==='remove-song'){

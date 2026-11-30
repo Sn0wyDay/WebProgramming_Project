@@ -1,3 +1,5 @@
+import hashlib
+import json
 import math
 import re
 import time
@@ -134,6 +136,32 @@ def search_rows(params):
     if not isinstance(rows,list):
         raise ProviderError('가사 제공처의 응답 형식이 올바르지 않습니다.')
     return rows
+
+
+def catalog_item(row):
+    if not isinstance(row, dict) or type(row.get('id')) is not int or not 0 < row['id'] < 2**63:
+        return None
+    title, artist, album = (row.get(key) for key in ('trackName', 'artistName', 'albumName'))
+    if not all(isinstance(value, str) and 0 < len(value.strip()) <= 255 for value in (title, artist)):
+        return None
+    title, artist = title.strip(), artist.strip()
+    album = album.strip() if isinstance(album, str) and 0 < len(album.strip()) <= 255 else None
+    album_id = hashlib.sha256(json.dumps([artist, album]).encode()).hexdigest() if album else None
+    duration = row.get('duration')
+    duration_ms = round(duration * 1000) if type(duration) in (int, float) and 0 < duration < 2**31 / 1000 else None
+    return dict(external_id=str(row['id']), title=title, artist=artist, album=album, album_id=album_id,
+                duration_ms=duration_ms, instrumental=row.get('instrumental') is True, provider='lrclib')
+
+
+def catalog_lookup(external_id):
+    snapshot = client.recall('catalog-track:' + external_id)
+    if snapshot is not None:
+        return snapshot
+    row = client.get('/api/get/' + external_id)
+    item = catalog_item(row)
+    if item is None or item['external_id'] != external_id:
+        raise ProviderError('LRCLIB에서 해당 곡을 찾지 못했습니다.', 'song_not_found', 404)
+    return item
 
 
 def request_artist(artist,aliases):

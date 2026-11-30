@@ -426,7 +426,8 @@ def catalog_search():
     try: page=int(request.args.get('page',1))
     except ValueError: abort(400)
     if not 1<=len(query)<=100 or not 1<=page<=100: abort(400)
-    return jsonify(musicbrainz.search(query,page,**search_options(request.args)))
+    from .catalog import search
+    return jsonify(search(query,page,**search_options(request.args)))
 
 
 @api.post('/catalog/search-jobs')
@@ -455,8 +456,12 @@ def catalog_search_job():
 def catalog_import():
     data=body()
     external_id=data.get('external_id')
-    if not isinstance(external_id,str) or not musicbrainz.MBID.fullmatch(external_id): abort(400)
-    song=import_song(external_id)
+    provider=data.get('provider','musicbrainz')
+    if not isinstance(external_id,str):abort(400)
+    if provider=='lrclib':
+        if not external_id.isascii() or not external_id.isdecimal() or len(external_id)>19 or not 0<int(external_id)<2**63 or external_id.startswith('0'):abort(400)
+    elif provider!='musicbrainz' or not musicbrainz.MBID.fullmatch(external_id):abort(400)
+    song=import_song(external_id,provider=provider)
     return jsonify(id=song.id)
 
 @api.post('/songs/<int:sid>/lyrics')

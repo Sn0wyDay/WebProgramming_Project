@@ -7,30 +7,40 @@ from .models import Song, Album, LyricVersion, Passage
 from .providers import musicbrainz, lrclib
 
 
-def import_song(external_id, retry=True):
+def import_song(external_id, retry=True, *, provider='musicbrainz'):
     # Identity comes from the provider, never browser-supplied titles/lyrics.
-    existing = db.session.scalar(db.select(Song).where(Song.provider=='musicbrainz', Song.external_id==external_id))
+    existing = db.session.scalar(db.select(Song).where(Song.provider==provider, Song.external_id==external_id))
     if existing:
         return existing
-    data = musicbrainz.lookup(external_id)
+    if provider == 'lrclib':
+        # Reuse a previously imported MusicBrainz song when this exact lyric ID is linked.
+        existing = db.session.scalar(db.select(Song).join(LyricVersion).where(
+            Song.provider == 'musicbrainz',
+            LyricVersion.source_url == 'https://lrclib.net/api/get/' + external_id,
+        ).order_by(Song.id).limit(1))
+        if existing:
+            return existing
+    data = lrclib.catalog_lookup(external_id) if provider == 'lrclib' else musicbrainz.lookup(external_id)
     album = None
     if data['album_id'] and data['album']:
-        album = db.session.scalar(db.select(Album).where(Album.provider=='musicbrainz', Album.external_id==data['album_id']))
+        album = db.session.scalar(db.select(Album).where(Album.provider==provider, Album.external_id==data['album_id']))
         if not album:
-            album = Album(provider='musicbrainz', external_id=data['album_id'], title=data['album'], artist=data['artist'])
+            album = Album(provider=provider, external_id=data['album_id'], title=data['album'], artist=data['artist'])
             db.session.add(album)
-            db.session.flush()
-    song = Song(provider='musicbrainz', external_id=data['external_id'], title=data['title'], artist=data['artist'], album_id=album.id if album else None, duration_ms=data['duration_ms'],is_instrumental=data.get('instrumental',False))
-    db.session.add(song)
+    song = Song(provider=provider, external_id=data['external_id'], title=data['title'], artist=data['artist'], duration_ms=data['duration_ms'],is_instrumental=data.get('instrumental',False))
     try:
+        if album:
+            db.session.flush()
+            song.album_id = album.id
+        db.session.add(song)
         db.session.commit()
     except IntegrityError:
         db.session.rollback()
-        song = db.session.scalar(db.select(Song).where(Song.provider=='musicbrainz', Song.external_id==external_id))
+        song = db.session.scalar(db.select(Song).where(Song.provider==provider, Song.external_id==external_id))
         if not song:
             # A concurrent import may have created the shared album. Retry once.
             if retry:
-                return import_song(external_id, retry=False)
+                return import_song(external_id, retry=False, provider=provider)
             raise
     return song
 
@@ -90,7 +100,7 @@ def fetch_lyrics(song, candidate_id=None):
         if previous and previous.match_method=='user_confirmed' and previous.matched_title:
             titles=list(dict.fromkeys(titles+[previous.matched_title]))
         result=lrclib.find(song.title,song.artist,song.duration_ms,aliases=artist_aliases(song),
-                          title_aliases=titles,album=album_title,preferred_id=preferred[1] if preferred else None)
+                          title_aliases=titles,album=album_title,preferred_id=preferred[1] if preferred else (song.external_id if song.provider=='lrclib' else None))
         if result and previous and previous.match_method=='user_confirmed' and result.get('title')==previous.matched_title:
             result['match_method']='user_confirmed'
     if not result:

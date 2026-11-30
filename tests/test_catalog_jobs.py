@@ -146,3 +146,44 @@ def test_combined_alias_retry_and_cache_keep_artist_and_title(app):
         assert calls.call_count == 3
         with app.app_context():
             assert musicbrainz.cached_search('Hospital', 2, 'combined', '다른 가수') is None
+
+
+def test_search_and_import_still_work_when_musicbrainz_times_out(app):
+    from backend.models import Song
+    from backend.providers import lrclib
+    from backend.providers.http import ProviderError
+    c = client(app)
+    row = dict(id=321, trackName='곡 제목', artistName='가수 (Artist)', albumName='앨범', duration=123.5,
+               instrumental=False, plainLyrics='첫 줄\n두 번째 줄')
+    with patch.object(musicbrainz, 'search', side_effect=ProviderError('timeout', 'provider_timeout', 504)), \
+         patch.object(lrclib.client, 'get', return_value=[row]) as search:
+        pending = submit(c, {'q': 'Artist', 'field': 'artist'}).json
+        deadline = time.monotonic() + 2
+        while time.monotonic() < deadline:
+            done = c.get('/api/resource-jobs/' + pending['job_id']).json
+            if done['status'] == 'completed':
+                break
+            time.sleep(.01)
+        result = done['result']
+        assert result['fallback_provider'] == 'lrclib'
+        assert result['items'][0]['external_id'] == '321'
+        assert result['items'][0]['provider'] == 'lrclib'
+        assert 'plainLyrics' not in result['items'][0]
+        search.assert_called_once_with('/api/search', {'q': 'Artist'})
+
+    token = c.get('/api/session').json['csrf_token']
+    headers = {'X-CSRFToken': token}
+    with patch.object(musicbrainz, 'lookup', side_effect=AssertionError('No MusicBrainz lookup')), \
+         patch.object(lrclib.client, 'get', return_value=row) as lookup:
+        data = {'external_id': '321', 'provider': 'lrclib'}
+        imported = c.post('/api/catalog/import', json=data, headers=headers)
+        assert imported.status_code == 200
+        song_id = imported.json['id']
+        assert c.post('/api/catalog/import', json=data, headers=headers).json['id'] == song_id
+        lookup.assert_not_called()
+        assert c.put(f'/api/records/{song_id}', json={'recorded': True}, headers=headers).status_code == 200
+        assert c.post(f'/api/songs/{song_id}/lyrics', json={}, headers=headers).json['status'] == 'available'
+        lookup.assert_called_once_with('/api/get/321')
+    assert c.get(f'/api/songs/{song_id}').json['passages'][0]['text'] == '첫 줄'
+    with app.app_context():
+        assert db.session.get(Song, song_id).provider == 'lrclib'
