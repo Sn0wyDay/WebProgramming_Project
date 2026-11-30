@@ -165,17 +165,18 @@ from .lyric_service import availability,lookup as lookup_lyrics
 
 def song_summary(s):
     from .providers.coverart import source_url as artwork_source
-    from .artwork_service import image_for, matched_album
+    from .artwork_service import image_for, matched_album, official_cover
     from .catalog_matches import verified_recording
     original_album = db.session.get(Album,s.album_id) if s.album_id else None
     match = verified_recording(s, original_album)
     album = matched_album(original_album, match)
     display_song = match or s
+    official = official_cover(s, album)
     own=db.session.get(UserSong,(session['user_id'],s.id))
     count=db.session.scalar(db.select(db.func.count(Comment.id)).join(Passage,Comment.passage_id==Passage.id).join(LyricVersion,Passage.version_id==LyricVersion.id).where(LyricVersion.song_id==s.id,Comment.user_id==session['user_id']))
     return dict(id=s.id,title=display_song.title,artist=display_song.artist,album=album.title if album else None,
-                album_id=album.id if album else None,image=image_for(album),
-                artwork_source=artwork_source(album.image) if album else None,rating=own.rating if own else None,
+                album_id=album.id if album else None,image=official['image'] if official else image_for(album),
+                artwork_source=official['source_url'] if official else (artwork_source(album.image) if album else None),rating=own.rating if own else None,
                 saved=bool(own and own.saved),recorded=bool(own and own.recorded),
                 home_hidden=bool(own and own.home_hidden),comment_count=count,**availability(s))
 

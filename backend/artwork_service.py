@@ -9,7 +9,7 @@ from urllib.request import HTTPRedirectHandler,build_opener
 from flask import current_app
 from . import db
 from .models import Album
-from .providers import coverart
+from .providers import coverart, official_artwork
 from .providers.http import JsonClient,ProviderError
 
 
@@ -107,8 +107,19 @@ def matched_album(album, match):
     return db.session.get(Album, match.album_id) if match and match.album_id else album
 
 
+def official_cover(song, album):
+    return official_artwork.find(
+        dict(title=song.title, artist=song.artist, provider=song.provider, external_id=song.external_id),
+        album.title if album else None,
+    )
+
+
 def cached(song):
-    return cached_album(album_for(song))
+    album = album_for(song)
+    official = official_cover(song, album)
+    if official:
+        return dict(status='available', **official)
+    return cached_album(album)
 
 
 def cached_album(album):
@@ -123,6 +134,9 @@ def image_for(album):
 
 def lookup(song):
     album=album_for(song)
+    official = official_cover(song, album)
+    if official:
+        return dict(status='available', **official)
     if not album or album.provider!='musicbrainz':return dict(status='missing',image=None,retry_after=300)
     hit=cached_album(album)
     if hit:return hit

@@ -1,7 +1,7 @@
 import time
 from flask import current_app, g, has_request_context
 
-from .providers import lrclib, musicbrainz
+from .providers import lrclib, musicbrainz, official_artwork
 from .providers.http import ProviderError
 
 
@@ -39,5 +39,6 @@ def search(query, page=1, field='all', artist=''):
         if item['external_id'] not in seen:
             seen.add(item['external_id'])
             lrclib.client.remember('catalog-track:' + item['external_id'], item)
-            items.append(item)
+            cover = official_artwork.find(item, item['album'])
+            items.append({**item, **cover} if cover else item)
     return dict(items=items, page=1, pages=int(bool(items)), total=len(items), fallback_provider='lrclib')

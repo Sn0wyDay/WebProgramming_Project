@@ -143,3 +143,19 @@ def test_lrclib_entry_reuses_verified_cover_and_review_without_rewriting_records
     assert send(c, f'/songs/{fallback_id}/artwork').json['image'] == IMAGE
     assert c.get(f'/api/songs/{unrelated_id}').json['image'] is None
     assert c.get(f'/api/songs/{unrelated_id}').json['reviews'] == []
+
+
+def test_iu_official_cover_is_scoped_to_the_verified_track(app):
+    from backend.providers.official_artwork import IU_SINGLE_COVER
+    with app.app_context():
+        target = Song(provider='lrclib', external_id='38740490', title='이 별로부터', artist='아이유')
+        other = Song(provider='lrclib', external_id='38740491', title='이 별로부터', artist='다른 가수')
+        db.session.add_all([target, other])
+        db.session.commit()
+        target_id, other_id = target.id, other.id
+    c = app.test_client()
+    with c.session_transaction() as session:
+        session['user_id'] = 1
+    assert c.get(f'/api/songs/{target_id}').json['image'] == IU_SINGLE_COVER
+    assert send(c, f'/songs/{target_id}/artwork').json['image'] == IU_SINGLE_COVER
+    assert c.get(f'/api/songs/{other_id}').json['image'] is None
