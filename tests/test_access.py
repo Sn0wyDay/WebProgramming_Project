@@ -90,6 +90,69 @@ def test_remove_song_from_home_preserves_records_and_is_per_user(tmp_path):
  assert a.get('/api/songs/1').json['home_hidden'] is False
  assert a.get('/api/home').json['items'][0]['comment_count']==2
 
+def test_delete_song_record_keeps_catalog_and_other_users_data(tmp_path):
+    app = create_app({
+        'TESTING': True,
+        'SECRET_KEY': 'test',
+        'SESSION_SQLALCHEMY_TABLE': 'delete_record_sessions',
+        'SQLALCHEMY_DATABASE_URI': 'sqlite:///' + str(tmp_path / 'delete.db'),
+    })
+    with app.app_context():
+        db.create_all()
+        db.session.add_all([
+            Song(id=sid, provider='test', external_id=str(sid), title=f'Song {sid}', artist='Artist')
+            for sid in (1, 2)
+        ])
+        db.session.add_all([
+            LyricVersion(id=vid, song_id=sid, provider='test', digest=str(vid) * 64,
+                         source_url='https://example.com')
+            for vid, sid in ((1, 1), (2, 1), (3, 2))
+        ])
+        db.session.add_all([
+            Passage(id=vid, version_id=vid, position=0, text=f'Lyric {vid}') for vid in (1, 2, 3)
+        ])
+        db.session.commit()
+
+    def request(client, method, path, **data):
+        token = client.get('/api/session').json['csrf_token']
+        return client.open('/api' + path, method=method, json=data or None, headers={'X-CSRFToken': token})
+
+    a, b = app.test_client(), app.test_client()
+    for client, name in ((a, 'alice'), (b, 'bobby')):
+        account = dict(email=name + '@example.com', username=name, name=name, password='test-password')
+        assert request(client, 'POST', '/register', **account).status_code == 201
+        assert request(client, 'POST', '/login', identifier=name, password=account['password']).status_code == 200
+    assert request(a, 'POST', '/friends/2').status_code == 200
+    assert request(b, 'PATCH', '/friends/1').status_code == 200
+
+    for client, passage, comment, privacy in (
+        (a, 1, 'Old private comment', 'private'),
+        (a, 2, 'Shared comment', 'friends'),
+        (a, 3, 'Other song', 'private'),
+        (b, 2, 'Other user', 'private'),
+    ):
+        assert request(client, 'POST', '/comments', passage_id=passage,
+                       text=comment, visibility=privacy).status_code == 201
+    assert request(a, 'PUT', '/records/1', rating=5, saved=True, home_hidden=True).status_code == 200
+    assert request(b, 'PUT', '/records/1', rating=3, saved=True).status_code == 200
+    assert len(b.get('/api/comments?scope=friends').json['items']) == 1
+
+    assert a.delete('/api/records/1').status_code == 400
+    assert request(app.test_client(), 'DELETE', '/records/1').status_code == 401
+    assert request(a, 'DELETE', '/records/1').status_code == 200
+    assert request(a, 'DELETE', '/records/1').status_code == 200
+    assert [r['song_id'] for r in a.get('/api/records').json['items']] == [2]
+    assert [r['id'] for r in a.get('/api/home').json['items']] == [2]
+    assert [c['text'] for c in a.get('/api/comments').json['items']] == ['Other song']
+    assert b.get('/api/comments?scope=friends').json['items'] == []
+    assert [c['text'] for c in b.get('/api/comments').json['items']] == ['Other user']
+    detail = b.get('/api/songs/1').json
+    assert detail['rating'] == 3 and detail['saved'] and detail['passages']
+
+    assert request(a, 'PUT', '/records/1', recorded=True).status_code == 200
+    detail = a.get('/api/songs/1').json
+    assert detail['recorded'] and not detail['saved'] and detail['rating'] is None and detail['comment_count'] == 0
+
 def test_password_minimum_eight(tmp_path):
  app=create_app({'TESTING':True,'SECRET_KEY':'test','SESSION_SQLALCHEMY_TABLE':'password_test_sessions','SQLALCHEMY_DATABASE_URI':'sqlite:///'+str(tmp_path/'password.db')})
  with app.app_context(): db.create_all()

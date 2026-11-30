@@ -31,6 +31,8 @@
 .home-service [data-home-action="bookmark"].saved .icon{fill:currentColor;stroke:currentColor}
 .home-service .home-remove-song{min-height:44px;color:#56674a}
 .home-service .home-remove-song:hover{text-decoration:underline}
+.home-service .home-card-actions{display:flex;flex-wrap:wrap;gap:0 14px}
+.home-service .home-record-delete{color:#993b36}
 .home-service img.artwork-real,#home-add-results img.artwork-real{filter:none}
 .home-service .cover-wrap:has(img.artwork-real) .cover-album{display:none}
 .home-service .review-excerpt{margin:16px 0 8px;padding:0;border:0;font-size:14px;line-height:1.9;color:#52604b;overflow-wrap:anywhere}

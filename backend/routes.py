@@ -86,6 +86,10 @@ def body():
     if not isinstance(data,dict): abort(400)
     return data
 
+def lock_music_records(uid):
+    # Serialize a user's record and comment writes with whole-record deletion on PostgreSQL.
+    db.session.scalar(db.select(User.id).where(User.id == uid).with_for_update())
+
 def pair(other):
     uid=session['user_id']
     if uid==other: abort(400)
@@ -323,6 +327,7 @@ def comments():
         if not p: abort(404)
         text=data.get('text'); visibility=data.get('visibility','private')
         if not isinstance(text,str) or not 1<=len(text.strip())<=2000 or visibility not in ('private','friends'): abort(400)
+        lock_music_records(session['user_id'])
         c=Comment(user_id=session['user_id'],passage_id=p.id,text=text.strip(),visibility=visibility)
         db.session.add(c)
         version=db.session.get(LyricVersion,p.version_id)
@@ -347,6 +352,8 @@ def comments():
 @api.route('/comments/<int:cid>',methods=['GET','PATCH','DELETE'])
 @login_required
 def comment_item(cid):
+    if request.method != 'GET':
+        lock_music_records(session['user_id'])
     c=db.get_or_404(Comment,cid)
     if request.method=='GET':
         if not visible(c): abort(404)
@@ -373,12 +380,28 @@ def record_song(sid):
     if 'rating' in data and (type(data['rating']) is not int or not 1<=data['rating']<=5): abort(400)
     for key in ('saved','recorded','home_hidden'):
         if key in data and type(data[key]) is not bool: abort(400)
-    row=db.session.get(UserSong,(session['user_id'],sid))
-    if not row: row=UserSong(user_id=session['user_id'],song_id=sid); db.session.add(row)
+    uid = session['user_id']
+    lock_music_records(uid)
+    row=db.session.get(UserSong,(uid,sid))
+    if not row: row=UserSong(user_id=uid,song_id=sid); db.session.add(row)
     if data.get('recorded') and (not row.recorded or (row.home_hidden and data.get('home_hidden') is False)):
         row.recorded_at = now()
     for key,value in data.items(): setattr(row,key,value)
     db.session.commit(); return jsonify(ok=True)
+
+@api.delete('/records/<int:sid>')
+@login_required
+def delete_song_record(sid):
+    db.get_or_404(Song, sid)
+    uid = session['user_id']
+    lock_music_records(uid)
+    passages = db.select(Passage.id).join(LyricVersion).where(LyricVersion.song_id == sid)
+    db.session.execute(db.delete(Comment).where(
+        Comment.user_id == uid, Comment.passage_id.in_(passages),
+    ))
+    db.session.execute(db.delete(UserSong).where(UserSong.user_id == uid, UserSong.song_id == sid))
+    db.session.commit()
+    return jsonify(ok=True)
 
 @api.post('/recommendations')
 @login_required
